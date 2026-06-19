@@ -1,0 +1,23 @@
+{
+  "name": "terrama",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "test:e2e": "pnpm --filter @terrama/web test:e2e",
+    "typecheck": "turbo typecheck",
+    "db:generate": "pnpm --filter @terrama/database db:generate",
+    "db:migrate": "pnpm --filter @terrama/database db:migrate",
+    "db:seed": "pnpm --filter @terrama/database db:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.6.3",
+    "typescript": "^5.8.0"
+  }
+}

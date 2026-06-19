@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum PersonType {
+  FISICA    @map("FISICA")
+  JURIDICA  @map("JURIDICA")
+
+  @@map("person_type")
+}
+
+enum PersonScope {
+  INTERNA  @map("INTERNA")
+  EXTERNA  @map("EXTERNA")
+
+  @@map("person_scope")
+}
+
+enum TensionStatus {
+  ABERTA        @map("ABERTA")
+  EM_ANDAMENTO  @map("EM_ANDAMENTO")
+  RESOLVIDA     @map("RESOLVIDA")
+  CANCELADA     @map("CANCELADA")
+
+  @@map("tension_status")
+}
+
+enum TensionSeverity {
+  BAIXA    @map("BAIXA")
+  MEDIA    @map("MEDIA")
+  ALTA     @map("ALTA")
+  CRITICA  @map("CRITICA")
+
+  @@map("tension_severity")
+}
+
+// ── Models ───────────────────────────────────────────────────────────────────
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  units     Unit[]
+  people    Person[]
+  roles     Role[]
+  tensions  Tension[]
+
+  @@map("organizations")
+}
+
+model Person {
+  id             String      @id @default(cuid())
+  organizationId String      @map("organization_id")
+  type           PersonType
+  scope          PersonScope
+  name           String
+  email          String?
+  phone          String?
+  bio            String?
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  participations UnitParticipation[]
+  appointments   Appointment[]
+  authoredTensions Tension[]          @relation("TensionAuthor")
+
+  @@map("persons")
+}
+
+model Unit {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  parentId       String?  @map("parent_id")
+  name           String
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  parent         Unit?               @relation("UnitHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children       Unit[]              @relation("UnitHierarchy")
+  participations UnitParticipation[]
+  roles          Role[]
+  tensions       Tension[]
+
+  @@map("units")
+}
+
+model UnitParticipation {
+  id        String   @id @default(cuid())
+  unitId    String   @map("unit_id")
+  personId  String   @map("person_id")
+  roleId    String?  @map("role_id")
+  since     DateTime @default(now())
+  until     DateTime?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  unit   Unit   @relation(fields: [unitId], references: [id])
+  person Person @relation(fields: [personId], references: [id])
+  role   Role?  @relation(fields: [roleId], references: [id])
+
+  @@unique([unitId, personId, roleId])
+  @@map("unit_participations")
+}
+
+model Role {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  unitId         String   @map("unit_id")
+  name           String
+  description    String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [organizationId], references: [id])
+  unit         Unit                  @relation(fields: [unitId], references: [id])
+  appointments Appointment[]
+  participations UnitParticipation[]
+
+  @@map("roles")
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  roleId    String   @map("role_id")
+  personId  String   @map("person_id")
+  since     DateTime @default(now())
+  until     DateTime?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  role   Role   @relation(fields: [roleId], references: [id])
+  person Person @relation(fields: [personId], references: [id])
+
+  @@map("appointments")
+}
+
+model Tension {
+  id             String         @id @default(cuid())
+  organizationId String         @map("organization_id")
+  unitId         String?        @map("unit_id")
+  authorId       String         @map("author_id")
+  title          String
+  description    String?
+  status         TensionStatus  @default(ABERTA)
+  severity       TensionSeverity @default(MEDIA)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  unit         Unit?         @relation(fields: [unitId], references: [id])
+  author       Person        @relation("TensionAuthor", fields: [authorId], references: [id])
+
+  @@map("tensions")
+}
