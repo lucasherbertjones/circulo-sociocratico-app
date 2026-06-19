@@ -10,6 +10,18 @@ export {
   UnitAreaType,
   unitAreaTypeSchema,
 } from "./enums/unit-area-type.js";
+export {
+  ProposalStatus,
+  proposalStatusSchema,
+} from "./enums/proposal-status.js";
+export {
+  AgreementStatus,
+  agreementStatusSchema,
+} from "./enums/agreement-status.js";
+export {
+  AgreementReviewStatus,
+  agreementReviewStatusSchema,
+} from "./enums/agreement-review-status.js";
 
 // ── Value Objects ────────────────────────────────────────────────────────────
 export { emailSchema, parseEmail } from "./value-objects/email.js";
@@ -63,3 +75,24 @@ export type { CreateAppointmentInput } from "./entities/appointment.js";
 export type { Tension } from "./entities/tension.js";
 export { createTensionSchema, createTension } from "./entities/tension.js";
 export type { CreateTensionInput } from "./entities/tension.js";
+
+export type { Agreement } from "./entities/agreement.js";
+export {
+  createAgreementSchema,
+  createAgreement,
+} from "./entities/agreement.js";
+export type { CreateAgreementInput } from "./entities/agreement.js";
+
+export type { AgreementVersion } from "./entities/agreement-version.js";
+export {
+  createAgreementVersionSchema,
+  createAgreementVersion,
+} from "./entities/agreement-version.js";
+export type { CreateAgreementVersionInput } from "./entities/agreement-version.js";
+
+export type { AgreementReview } from "./entities/agreement-review.js";
+export {
+  createAgreementReviewSchema,
+  createAgreementReview,
+} from "./entities/agreement-review.js";
+export type { CreateAgreementReviewInput } from "./entities/agreement-review.js";

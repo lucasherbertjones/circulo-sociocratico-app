@@ -141,11 +141,13 @@ Alguns papéis podem operar como unidades estruturadas com:
 - DocumentTemplateVersion
 - DocumentFromTemplate
 
-### Propostas e decisões
+### Propostas, decisões e acordos
 - Proposal
 - DecisionProcess
 - Decision
-- DecisionReview
+- Agreement
+- AgreementVersion
+- AgreementReview
 
 ### Reuniões
 - Meeting
@@ -188,16 +190,21 @@ Alguns papéis podem operar como unidades estruturadas com:
 - Questões de execução pertencem à área operacional.
 - Uma unidade pode ter reuniões distintas para governança e operação.
 
-### 6.5 Decisões e revisão
-- Toda decisão aprovada deve possuir período de revisão.
-- O padrão inicial é 3 meses.
-- A data prevista de revisão deve ser calculada e armazenada.
-- A revisão pode gerar item automático de pauta.
+### 6.5 Decisões, acordos e revisão
+- `Decision` registra o ato de consentir ou rejeitar uma proposta. É um evento, não um estado.
+- Toda proposta consentida gera um `Agreement`.
+- `Agreement` é a entidade viva resultante do consentimento:
+  - possui critérios de avaliação (`evaluationCriteria`)
+  - possui data de revisão obrigatória (`reviewDate`)
+  - pode ser emendado, gerando novas `AgreementVersion`
+  - seu ciclo de vida é: ACTIVE → (AMENDED | EXPIRED | ARCHIVED)
+- O padrão inicial de revisão é 3 meses.
+- A revisão de acordo (`AgreementReview`) pode gerar item automático de pauta.
 - Revisão pode resultar em:
-  - manutenção da decisão
-  - ajuste operacional
-  - nova proposta
-  - arquivamento da decisão
+  - manutenção do acordo (MAINTAINED)
+  - emenda do acordo (AMENDED)
+  - arquivamento (ARCHIVED)
+  - nova proposta (NEW_PROPOSAL), reiniciando o ciclo S3
 
 ### 6.6 Reuniões
 - Toda reunião pertence a uma unidade.
@@ -291,7 +298,21 @@ Transições válidas:
 - `EM_ANDAMENTO -> ENCERRADA`
 - `PLANEJADA -> CANCELADA`
 
-### 7.6 Revisão de decisão
+### 7.6 Acordo
+Estados:
+- `ACTIVE`
+- `EXPIRED`
+- `AMENDED`
+- `ARCHIVED`
+
+Transições válidas:
+- `ACTIVE -> AMENDED` (emenda aprovada)
+- `ACTIVE -> EXPIRED` (data de revisão ultrapassada sem ação)
+- `ACTIVE -> ARCHIVED` (revisão decide arquivar)
+- `AMENDED -> ACTIVE` (nova versão publicada)
+- `AMENDED -> ARCHIVED` (revisão decide arquivar durante emenda)
+
+### 7.7 Revisão de acordo
 Estados:
 - `AGENDADA`
 - `EM_PAUTA`
@@ -390,18 +411,19 @@ Fluxo principal:
 3. deliberação ocorre
 4. sistema registra resultado
 
-### UC-09 Registrar decisão com revisão
+### UC-09 Registrar acordo a partir de proposta consentida
 Ator principal: facilitador, secretário ou papel autorizado
 Pré-condições:
-- proposta aprovada
+- proposta aprovada por consentimento
 Fluxo principal:
-1. ator registra decisão
-2. informa ou confirma período de revisão
-3. sistema cria decisão
-4. sistema calcula data prevista de revisão
-5. sistema cria registro de revisão agendada
+1. ator registra acordo
+2. informa título, conteúdo e critérios de avaliação
+3. informa ou confirma período de revisão (padrão: 3 meses)
+4. sistema cria Agreement (ACTIVE, v1)
+5. sistema calcula reviewDate
+6. sistema cria AgreementReview (AGENDADA)
 Pós-condições:
-- decisão e revisão futura registradas
+- acordo vigente e revisão futura registrados
 
 ### UC-10 Agendar reunião
 Ator principal: coordenador operacional, secretário ou pessoa autorizada
@@ -447,15 +469,16 @@ Fluxo principal:
 3. sistema gera ata
 4. sistema altera estado para `ENCERRADA`
 
-### UC-14 Revisar decisão
+### UC-14 Revisar acordo
 Ator principal: unidade competente
 Pré-condições:
-- revisão está em pauta ou em revisão
+- AgreementReview está em pauta ou em revisão
 Fluxo principal:
 1. reunião aborda item de revisão
-2. sistema apresenta decisão original e contexto
-3. unidade registra resultado da revisão
-4. sistema conclui revisão ou gera nova proposta
+2. sistema apresenta acordo original, versões e contexto
+3. unidade avalia critérios e resultado do acordo
+4. unidade registra resultado: MAINTAINED | AMENDED | ARCHIVED | NEW_PROPOSAL
+5. sistema atualiza Agreement e conclui AgreementReview
 
 ### UC-15 Criar círculo com documentos base
 Ator principal: pessoa autorizada
@@ -500,7 +523,7 @@ Perfis iniciais:
 | Publicar versão documental | Não | Não | Não | Conforme regra | Não | Sim | Sim | Sim |
 | Criar proposta | Não | Não | Conforme regra | Sim | Sim | Sim | Sim | Sim |
 | Deliberar proposta | Não | Não | Não | Conforme regra | Sim | Sim | Sim | Sim |
-| Registrar decisão | Não | Não | Não | Conforme regra | Não | Sim | Sim | Sim |
+| Registrar acordo | Não | Não | Não | Conforme regra | Não | Sim | Sim | Sim |
 | Agendar reunião | Não | Não | Não | Conforme regra | Sim | Sim | Sim | Sim |
 | Montar pauta | Não | Não | Não | Não | Sim | Sim | Conforme regra | Sim |
 | Encerrar reunião | Não | Não | Não | Não | Não | Sim | Sim | Sim |
@@ -535,7 +558,8 @@ Diretrizes:
 - pauta
 - ata
 - checklist de reunião
-- revisão de decisão
+- acordo
+- revisão de acordo
 
 ### Ajustes de navegação
 Dentro da unidade, suportar:
@@ -613,7 +637,9 @@ Ou, alternativamente, manter uma navegação principal compacta e tratar governa
 - proposta
 - processo decisório
 - decisão
-- revisão de decisão
+- acordo
+- versão de acordo
+- revisão de acordo
 
 ### Fase 7
 - reunião
@@ -636,9 +662,10 @@ O MVP v2 só é considerado implementado quando:
 - anexos funcionam em mensagens
 - documentos possuem histórico de versões
 - papel possui histórico por nomeação
-- proposta pode gerar decisão
-- decisão registra período de revisão
-- revisão futura pode entrar na pauta automaticamente
+- proposta pode gerar decisão e acordo
+- acordo registra critérios de avaliação e período de revisão
+- revisão de acordo pode entrar na pauta automaticamente
+- acordo pode ser emendado com versionamento
 - reunião possui pauta
 - reunião encerrada gera ata
 - unidade pode manter checklist de reunião
@@ -662,7 +689,8 @@ O MVP v2 só é considerado implementado quando:
   - nomeação
   - tensão
   - reunião
-  - decisão com revisão
+  - decisão
+  - acordo com critérios de avaliação e revisão
   - checklist
   - template documental
 - Quando houver ambiguidade, proponha opções com trade-offs.

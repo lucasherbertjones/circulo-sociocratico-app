@@ -49,6 +49,37 @@ enum UnitAreaType {
   @@map("unit_area_type")
 }
 
+enum ProposalStatus {
+  RASCUNHO       @map("RASCUNHO")
+  ABERTA         @map("ABERTA")
+  EM_DELIBERACAO @map("EM_DELIBERACAO")
+  APROVADA       @map("APROVADA")
+  REJEITADA      @map("REJEITADA")
+  RETIRADA       @map("RETIRADA")
+
+  @@map("proposal_status")
+}
+
+enum AgreementStatus {
+  ACTIVE   @map("ACTIVE")
+  EXPIRED  @map("EXPIRED")
+  AMENDED  @map("AMENDED")
+  ARCHIVED @map("ARCHIVED")
+
+  @@map("agreement_status")
+}
+
+enum AgreementReviewStatus {
+  AGENDADA               @map("AGENDADA")
+  EM_PAUTA               @map("EM_PAUTA")
+  EM_REVISAO             @map("EM_REVISAO")
+  CONCLUIDA              @map("CONCLUIDA")
+  ADIADA                 @map("ADIADA")
+  CONVERTIDA_EM_PROPOSTA @map("CONVERTIDA_EM_PROPOSTA")
+
+  @@map("agreement_review_status")
+}
+
 // ── Models ───────────────────────────────────────────────────────────────────
 
 model Organization {
@@ -58,10 +89,12 @@ model Organization {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  units    Unit[]
-  people   Person[]
-  roles    Role[]
-  tensions Tension[]
+  units      Unit[]
+  people     Person[]
+  roles      Role[]
+  tensions   Tension[]
+  proposals  Proposal[]
+  agreements Agreement[]
 
   @@map("organizations")
 }
@@ -82,6 +115,7 @@ model Person {
   participations         UnitParticipation[]
   appointments           Appointment[]
   authoredTensions       Tension[]               @relation("TensionAuthor")
+  authoredProposals      Proposal[]              @relation("ProposalAuthor")
   unitAreaParticipations UnitAreaParticipation[]
 
   @@map("persons")
@@ -103,6 +137,8 @@ model Unit {
   roles          Role[]
   tensions       Tension[]
   areas          UnitArea[]
+  proposals      Proposal[]
+  agreements     Agreement[]
 
   @@map("units")
 }
@@ -202,4 +238,103 @@ model Tension {
   author       Person       @relation("TensionAuthor", fields: [authorId], references: [id])
 
   @@map("tensions")
+}
+
+model Proposal {
+  id             String         @id @default(cuid())
+  organizationId String         @map("organization_id")
+  unitId         String         @map("unit_id")
+  authorId       String         @map("author_id")
+  title          String
+  description    String?
+  status         ProposalStatus @default(RASCUNHO)
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  organization      Organization      @relation(fields: [organizationId], references: [id])
+  unit              Unit              @relation(fields: [unitId], references: [id])
+  author            Person            @relation("ProposalAuthor", fields: [authorId], references: [id])
+  decisions         Decision[]
+  agreements        Agreement[]
+  decisionProcesses DecisionProcess[]
+
+  @@map("proposals")
+}
+
+model DecisionProcess {
+  id         String    @id @default(cuid())
+  proposalId String    @map("proposal_id")
+  startedAt  DateTime  @default(now()) @map("started_at")
+  endedAt    DateTime? @map("ended_at")
+  notes      String?
+
+  proposal  Proposal   @relation(fields: [proposalId], references: [id])
+  decisions Decision[]
+
+  @@map("decision_processes")
+}
+
+model Decision {
+  id                String   @id @default(cuid())
+  proposalId        String   @map("proposal_id")
+  decisionProcessId String?  @map("decision_process_id")
+  result            String // CONSENTIDO | REJEITADO
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  proposal Proposal         @relation(fields: [proposalId], references: [id])
+  process  DecisionProcess? @relation(fields: [decisionProcessId], references: [id])
+
+  @@map("decisions")
+}
+
+model Agreement {
+  id                 String          @id @default(cuid())
+  organizationId     String          @map("organization_id")
+  unitId             String          @map("unit_id")
+  proposalId         String          @map("proposal_id")
+  title              String
+  body               String
+  evaluationCriteria String?         @map("evaluation_criteria")
+  status             AgreementStatus @default(ACTIVE)
+  reviewDate         DateTime?       @map("review_date")
+  version            Int             @default(1)
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+
+  organization Organization       @relation(fields: [organizationId], references: [id])
+  unit         Unit               @relation(fields: [unitId], references: [id])
+  proposal     Proposal           @relation(fields: [proposalId], references: [id])
+  versions     AgreementVersion[]
+  reviews      AgreementReview[]
+
+  @@map("agreements")
+}
+
+model AgreementVersion {
+  id           String   @id @default(cuid())
+  agreementId  String   @map("agreement_id")
+  version      Int
+  body         String
+  changeReason String?  @map("change_reason")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  agreement Agreement @relation(fields: [agreementId], references: [id])
+
+  @@map("agreement_versions")
+}
+
+model AgreementReview {
+  id            String                @id @default(cuid())
+  agreementId   String                @map("agreement_id")
+  status        AgreementReviewStatus @default(AGENDADA)
+  scheduledDate DateTime              @map("scheduled_date")
+  completedDate DateTime?             @map("completed_date")
+  result        String?
+  notes         String?
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  agreement Agreement @relation(fields: [agreementId], references: [id])
+
+  @@map("agreement_reviews")
 }
