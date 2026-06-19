@@ -3,43 +3,50 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
 // ── Enums ────────────────────────────────────────────────────────────────────
 
 enum PersonType {
-  FISICA    @map("FISICA")
-  JURIDICA  @map("JURIDICA")
+  FISICA   @map("FISICA")
+  JURIDICA @map("JURIDICA")
 
   @@map("person_type")
 }
 
 enum PersonScope {
-  INTERNA  @map("INTERNA")
-  EXTERNA  @map("EXTERNA")
+  INTERNA @map("INTERNA")
+  EXTERNA @map("EXTERNA")
 
   @@map("person_scope")
 }
 
 enum TensionStatus {
-  ABERTA        @map("ABERTA")
-  EM_ANDAMENTO  @map("EM_ANDAMENTO")
-  RESOLVIDA     @map("RESOLVIDA")
-  CANCELADA     @map("CANCELADA")
+  NAO_ATRIBUIDA          @map("NAO_ATRIBUIDA")
+  ATRIBUIDA              @map("ATRIBUIDA")
+  EM_ANALISE             @map("EM_ANALISE")
+  CONVERTIDA_EM_PROPOSTA @map("CONVERTIDA_EM_PROPOSTA")
+  ARQUIVADA              @map("ARQUIVADA")
 
   @@map("tension_status")
 }
 
-enum TensionSeverity {
-  BAIXA    @map("BAIXA")
-  MEDIA    @map("MEDIA")
-  ALTA     @map("ALTA")
-  CRITICA  @map("CRITICA")
+enum AppointmentStatus {
+  FUTURA    @map("FUTURA")
+  ATIVA     @map("ATIVA")
+  ENCERRADA @map("ENCERRADA")
 
-  @@map("tension_severity")
+  @@map("appointment_status")
+}
+
+enum UnitAreaType {
+  GOVERNANCA  @map("GOVERNANCA")
+  OPERACIONAL @map("OPERACIONAL")
+
+  @@map("unit_area_type")
 }
 
 // ── Models ───────────────────────────────────────────────────────────────────
@@ -51,10 +58,10 @@ model Organization {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  units     Unit[]
-  people    Person[]
-  roles     Role[]
-  tensions  Tension[]
+  units    Unit[]
+  people   Person[]
+  roles    Role[]
+  tensions Tension[]
 
   @@map("organizations")
 }
@@ -71,10 +78,11 @@ model Person {
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
-  organization   Organization         @relation(fields: [organizationId], references: [id])
-  participations UnitParticipation[]
-  appointments   Appointment[]
-  authoredTensions Tension[]          @relation("TensionAuthor")
+  organization           Organization            @relation(fields: [organizationId], references: [id])
+  participations         UnitParticipation[]
+  appointments           Appointment[]
+  authoredTensions       Tension[]               @relation("TensionAuthor")
+  unitAreaParticipations UnitAreaParticipation[]
 
   @@map("persons")
 }
@@ -94,18 +102,48 @@ model Unit {
   participations UnitParticipation[]
   roles          Role[]
   tensions       Tension[]
+  areas          UnitArea[]
 
   @@map("units")
 }
 
+model UnitArea {
+  id     String       @id @default(cuid())
+  unitId String       @map("unit_id")
+  type   UnitAreaType
+
+  unit           Unit                    @relation(fields: [unitId], references: [id])
+  participations UnitAreaParticipation[]
+
+  @@unique([unitId, type])
+  @@map("unit_areas")
+}
+
+model UnitAreaParticipation {
+  id         String    @id @default(cuid())
+  unitAreaId String    @map("unit_area_id")
+  personId   String    @map("person_id")
+  roleId     String?   @map("role_id")
+  since      DateTime  @default(now())
+  until      DateTime?
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  unitArea UnitArea @relation(fields: [unitAreaId], references: [id])
+  person   Person   @relation(fields: [personId], references: [id])
+  role     Role?    @relation(fields: [roleId], references: [id])
+
+  @@unique([unitAreaId, personId, roleId])
+  @@map("unit_area_participations")
+}
+
 model UnitParticipation {
-  id        String   @id @default(cuid())
-  unitId    String   @map("unit_id")
-  personId  String   @map("person_id")
-  roleId    String?  @map("role_id")
-  since     DateTime @default(now())
+  id        String    @id @default(cuid())
+  unitId    String    @map("unit_id")
+  personId  String    @map("person_id")
+  roleId    String?   @map("role_id")
+  since     DateTime  @default(now())
   until     DateTime?
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime  @default(now()) @map("created_at")
 
   unit   Unit   @relation(fields: [unitId], references: [id])
   person Person @relation(fields: [personId], references: [id])
@@ -124,21 +162,23 @@ model Role {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  organization Organization          @relation(fields: [organizationId], references: [id])
-  unit         Unit                  @relation(fields: [unitId], references: [id])
-  appointments Appointment[]
-  participations UnitParticipation[]
+  organization           Organization            @relation(fields: [organizationId], references: [id])
+  unit                   Unit                    @relation(fields: [unitId], references: [id])
+  appointments           Appointment[]
+  participations         UnitParticipation[]
+  unitAreaParticipations UnitAreaParticipation[]
 
   @@map("roles")
 }
 
 model Appointment {
-  id        String   @id @default(cuid())
-  roleId    String   @map("role_id")
-  personId  String   @map("person_id")
-  since     DateTime @default(now())
+  id        String            @id @default(cuid())
+  roleId    String            @map("role_id")
+  personId  String            @map("person_id")
+  status    AppointmentStatus @default(FUTURA)
+  since     DateTime          @default(now())
   until     DateTime?
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime          @default(now()) @map("created_at")
 
   role   Role   @relation(fields: [roleId], references: [id])
   person Person @relation(fields: [personId], references: [id])
@@ -147,20 +187,19 @@ model Appointment {
 }
 
 model Tension {
-  id             String         @id @default(cuid())
-  organizationId String         @map("organization_id")
-  unitId         String?        @map("unit_id")
-  authorId       String         @map("author_id")
+  id             String        @id @default(cuid())
+  organizationId String        @map("organization_id")
+  unitId         String?       @map("unit_id")
+  authorId       String        @map("author_id")
   title          String
   description    String?
-  status         TensionStatus  @default(ABERTA)
-  severity       TensionSeverity @default(MEDIA)
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
+  status         TensionStatus @default(NAO_ATRIBUIDA)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id])
-  unit         Unit?         @relation(fields: [unitId], references: [id])
-  author       Person        @relation("TensionAuthor", fields: [authorId], references: [id])
+  unit         Unit?        @relation(fields: [unitId], references: [id])
+  author       Person       @relation("TensionAuthor", fields: [authorId], references: [id])
 
   @@map("tensions")
 }

@@ -1,17 +1,19 @@
 import { z } from "zod";
 
 export const TensionStatus = {
-  ABERTA: "ABERTA",
-  EM_ANDAMENTO: "EM_ANDAMENTO",
-  RESOLVIDA: "RESOLVIDA",
-  CANCELADA: "CANCELADA",
+  NAO_ATRIBUIDA: "NAO_ATRIBUIDA",
+  ATRIBUIDA: "ATRIBUIDA",
+  EM_ANALISE: "EM_ANALISE",
+  CONVERTIDA_EM_PROPOSTA: "CONVERTIDA_EM_PROPOSTA",
+  ARQUIVADA: "ARQUIVADA",
 } as const;
 
 export type TensionStatus = (typeof TensionStatus)[keyof typeof TensionStatus];
 
 export const tensionStatusSchema = z.enum([
-  "ABERTA",
-  "EM_ANDAMENTO",
-  "RESOLVIDA",
-  "CANCELADA",
+  "NAO_ATRIBUIDA",
+  "ATRIBUIDA",
+  "EM_ANALISE",
+  "CONVERTIDA_EM_PROPOSTA",
+  "ARQUIVADA",
 ]);

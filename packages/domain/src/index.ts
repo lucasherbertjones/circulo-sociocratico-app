@@ -3,9 +3,13 @@ export { PersonType, personTypeSchema } from "./enums/person-type.js";
 export { PersonScope, personScopeSchema } from "./enums/person-scope.js";
 export { TensionStatus, tensionStatusSchema } from "./enums/tension-status.js";
 export {
-  TensionSeverity,
-  tensionSeveritySchema,
-} from "./enums/tension-severity.js";
+  AppointmentStatus,
+  appointmentStatusSchema,
+} from "./enums/appointment-status.js";
+export {
+  UnitAreaType,
+  unitAreaTypeSchema,
+} from "./enums/unit-area-type.js";
 
 // ── Value Objects ────────────────────────────────────────────────────────────
 export { emailSchema, parseEmail } from "./value-objects/email.js";
@@ -26,6 +30,17 @@ export type { CreatePersonInput } from "./entities/person.js";
 export type { Unit } from "./entities/unit.js";
 export { createUnitSchema, createUnit } from "./entities/unit.js";
 export type { CreateUnitInput } from "./entities/unit.js";
+
+export type { UnitArea } from "./entities/unit-area.js";
+export { createUnitAreaSchema, createUnitArea } from "./entities/unit-area.js";
+export type { CreateUnitAreaInput } from "./entities/unit-area.js";
+
+export type { UnitAreaParticipation } from "./entities/unit-area-participation.js";
+export {
+  createUnitAreaParticipationSchema,
+  createUnitAreaParticipation,
+} from "./entities/unit-area-participation.js";
+export type { CreateUnitAreaParticipationInput } from "./entities/unit-area-participation.js";
 
 export type { UnitParticipation } from "./entities/unit-participation.js";
 export {

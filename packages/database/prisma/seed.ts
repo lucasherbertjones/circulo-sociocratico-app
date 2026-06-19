@@ -1,9 +1,15 @@
-import { PrismaClient, PersonType, PersonScope } from "@prisma/client";
+import {
+  PrismaClient,
+  PersonType,
+  PersonScope,
+  UnitAreaType,
+  AppointmentStatus,
+} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Iniciando seed do Terrama...");
+  console.log("🌱 Iniciando seed do Terrama...\n");
 
   // ── Organization ──────────────────────────────────────────────────────────
 
@@ -15,7 +21,7 @@ async function main() {
       slug: "terrama",
     },
   });
-  console.log(`  ✓ Organização: ${org.name}`);
+  console.log(`✓ Organização: ${org.name}`);
 
   // ── Units ─────────────────────────────────────────────────────────────────
 
@@ -44,7 +50,35 @@ async function main() {
       description: "Gestão financeira e prestação de contas",
     },
   });
-  console.log("  ✓ Unidades: Conselho, Secretaria, Tesouraria");
+  console.log("✓ Unidades: Conselho, Secretaria, Tesouraria");
+
+  // ── Unit Areas ────────────────────────────────────────────────────────────
+
+  const areas = await Promise.all(
+    [conselho, secretaria, tesouraria].flatMap((unit) =>
+      (
+        [
+          [UnitAreaType.GOVERNANCA, "Governança"],
+          [UnitAreaType.OPERACIONAL, "Operacional"],
+        ] as const
+      ).map(([type, label]) =>
+        prisma.unitArea.create({
+          data: {
+            unitId: unit.id,
+            type,
+          },
+        }),
+      ),
+    ),
+  );
+
+  const conselhoGovernanca = areas[0]!;
+  const conselhoOperacional = areas[1]!;
+  const secretariaGovernanca = areas[2]!;
+  const secretariaOperacional = areas[3]!;
+  const tesourariaGovernanca = areas[4]!;
+  const tesourariaOperacional = areas[5]!;
+  console.log("✓ Áreas: GOVERNANCA e OPERACIONAL para cada unidade");
 
   // ── People ────────────────────────────────────────────────────────────────
 
@@ -93,7 +127,7 @@ async function main() {
     },
   });
   console.log(
-    `  ✓ Pessoas: ${olivia.name}, ${henrique.name}, ${maria.name}, ${consultoria.name}`,
+    `✓ Pessoas: ${olivia.name}, ${henrique.name}, ${maria.name}, ${consultoria.name}`,
   );
 
   // ── Roles ─────────────────────────────────────────────────────────────────
@@ -133,21 +167,35 @@ async function main() {
       description: "Gere finanças e presta contas ao conselho",
     },
   });
-  console.log("  ✓ Papéis: Coordenador Geral, Facilitador, Secretário, Tesoureiro");
+  console.log(
+    "✓ Papéis: Coordenador Geral, Facilitador, Secretário, Tesoureiro",
+  );
 
   // ── Appointments ──────────────────────────────────────────────────────────
 
   await prisma.appointment.createMany({
     data: [
-      { roleId: coordenador.id, personId: olivia.id },
-      { roleId: facilitador.id, personId: henrique.id },
-      { roleId: secretario.id, personId: maria.id },
+      {
+        roleId: coordenador.id,
+        personId: olivia.id,
+        status: AppointmentStatus.ATIVA,
+      },
+      {
+        roleId: facilitador.id,
+        personId: henrique.id,
+        status: AppointmentStatus.ATIVA,
+      },
+      {
+        roleId: secretario.id,
+        personId: maria.id,
+        status: AppointmentStatus.ATIVA,
+      },
     ],
   });
-
-  // Tesoureiro começa vago — papéis podem existir sem nomeação
+  // Tesoureiro permanece vago (papel sem nomeação)
   console.log(
-    "  ✓ Nomeações: Olívia (coordenadora), Henrique (facilitador), Maria (secretária)",
+    "✓ Nomeações: Olívia (coordenadora), Henrique (facilitador), Maria (secretária)",
+    "\n  Tesoureiro vago — papel existe sem nomeação",
   );
 
   // ── Unit Participations ───────────────────────────────────────────────────
@@ -161,7 +209,42 @@ async function main() {
       { unitId: tesouraria.id, personId: consultoria.id },
     ],
   });
-  console.log("  ✓ Participações registradas");
+
+  // ── Unit Area Participations ──────────────────────────────────────────────
+
+  await prisma.unitAreaParticipation.createMany({
+    data: [
+      // Conselho — Governança
+      {
+        unitAreaId: conselhoGovernanca.id,
+        personId: olivia.id,
+        roleId: coordenador.id,
+      },
+      {
+        unitAreaId: conselhoGovernanca.id,
+        personId: henrique.id,
+        roleId: facilitador.id,
+      },
+      // Conselho — Operacional
+      {
+        unitAreaId: conselhoOperacional.id,
+        personId: olivia.id,
+        roleId: coordenador.id,
+      },
+      // Secretaria — Operacional
+      {
+        unitAreaId: secretariaOperacional.id,
+        personId: maria.id,
+        roleId: secretario.id,
+      },
+      // Tesouraria — Operacional (consultoria externa)
+      { unitAreaId: tesourariaOperacional.id, personId: consultoria.id },
+    ],
+  });
+  console.log(
+    "✓ Participações em áreas: Olívia (gov+op conselho), Henrique (gov conselho),",
+    "\n  Maria (op secretaria), Consultoria (op tesouraria)",
+  );
 
   // ── Tensions ──────────────────────────────────────────────────────────────
 
@@ -175,8 +258,7 @@ async function main() {
         description:
           "Atualmente não temos um formato padrão para registrar decisões do conselho. " +
           "Cada reunião usa um formato diferente, dificultando busca futura.",
-        status: "EM_ANDAMENTO",
-        severity: "ALTA",
+        status: "EM_ANALISE",
       },
       {
         organizationId: org.id,
@@ -186,8 +268,7 @@ async function main() {
         description:
           "Os relatórios financeiros não estão sendo publicados mensalmente conforme " +
           "acordado na última reunião de conselho.",
-        status: "ABERTA",
-        severity: "MEDIA",
+        status: "ATRIBUIDA",
       },
       {
         organizationId: org.id,
@@ -196,12 +277,17 @@ async function main() {
         description:
           "Não temos material estruturado para acolher novos participantes. " +
           "Isso gera confusão sobre funcionamento e expectativas.",
-        status: "ABERTA",
-        severity: "MEDIA",
+        status: "NAO_ATRIBUIDA",
       },
     ],
   });
-  console.log("  ✓ Tensões: 3 registradas");
+  console.log(
+    "✓ Tensões:",
+    "\n  1. Processo de registro confuso — EM_ANALISE (Secretaria)",
+    "\n  2. Transparência de gastos — ATRIBUIDA (Tesouraria)",
+    "\n  3. Processo de onboarding — NAO_ATRIBUIDA (sem unidade)",
+  );
+
   console.log("\n✅ Seed concluído!");
 }
 

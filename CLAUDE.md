@@ -1,111 +1,93 @@
 # Terrama
 
-## Visão do projeto
+## O que é este repositório
 Terrama é um web app de governança comunitária sociocrática.
 
-O sistema deve suportar:
-- pessoas físicas e jurídicas
-- pessoas internas e externas à organização
+Este repositório implementa o MVP do sistema com foco em:
 - unidades organizacionais
+- pessoas internas e externas
+- pessoas físicas e jurídicas
 - tensões
 - conversas
-- documentos com versionamento
+- documentos versionados
 - propostas e decisões
-- papéis e nomeações
+- reuniões, pauta e ata
+- checklists de reunião
+- templates documentais
 - memória institucional
 
-Prioridade atual:
-- domínio sólido
+## Como usar este arquivo
+Este `CLAUDE.md` NÃO substitui a especificação completa.
+
+Função deste arquivo:
+- orientar rapidamente agentes de implementação
+- resumir stack, arquitetura e regras inegociáveis
+- apontar os documentos fonte do projeto
+
+Documentos fonte obrigatórios:
+- `docs/specification.md`
+- `docs/glossary.md`
+- `docs/adr/`
+- `CLAUDE.md` específicos em subpastas, quando existirem
+
+## Prioridades do projeto
+- domínio sólido antes de refinamento visual
 - backend confiável
 - implementação incremental
-- interface mobile-first, simples e legível
+- interface mobile-first, sóbria e legível
+- clareza institucional sem poluição visual
 
 ## Stack
 - Monorepo TypeScript com pnpm workspaces
-- Next.js 15 no app web (App Router)
-- PostgreSQL via Supabase (local dev com `supabase start`)
+- Next.js no app web
+- PostgreSQL via Supabase
 - Prisma no server-side
 - Supabase Auth
-- Tailwind CSS + shadcn/ui
+- Supabase Storage
+- Tailwind CSS
 - Zod
 - Vitest
 - Playwright
 
 ## Estrutura do repositório
-```
-apps/web/             — aplicação principal Next.js
-  app/(auth)/         — rotas de autenticação (login, signup)
-  app/(app)/          — rotas autenticadas (dashboard, units, tensions, people)
-  app/api/            — API routes
-  components/         — layout, ui, shared
-  features/           — fluxos por domínio (tensions, units, people)
-  lib/                — helpers locais (supabase client/server)
-  server/             — loaders, actions, adapters server-side
-packages/domain/      — tipos, regras de domínio e casos de uso
-  src/entities/       — Organization, Person, Unit, UnitParticipation, Role, Appointment, Tension
-  src/enums/          — PersonType, PersonScope, TensionStatus, TensionSeverity
-  src/value-objects/  — Email
-  src/services/       — regras de domínio puras
-  src/use-cases/      — orquestração de serviços
-packages/database/    — schema Prisma, client e acesso a dados
-  prisma/schema.prisma
-  prisma/migrations/
-  prisma/seed.ts
-packages/auth/        — helpers de autenticação e autorização
-packages/ui/          — componentes compartilhados (cn, primitives)
-docs/                 — especificação, glossário e ADRs
-  specification.md
-  glossary.md
-  adr/
-```
+- `apps/web`: aplicação principal
+- `packages/domain`: domínio, entidades, regras e casos de uso
+- `packages/database`: schema Prisma, client e acesso a dados
+- `packages/auth`: autenticação e autorização
+- `packages/ui`: componentes compartilhados
+- `docs`: especificação, glossário e ADRs
 
-**Leia antes de alterar qualquer pacote:**
-- `CLAUDE.md` (este arquivo) — regras gerais
-- `apps/web/CLAUDE.md` — regras específicas do frontend
-- `packages/domain/CLAUDE.md` — regras do domínio
-- `packages/database/CLAUDE.md` — regras de acesso a dados
-- `docs/specification.md` — especificação completa
-- `docs/glossary.md` — termos de negócio (pt ↔ en)
-- `docs/adr/` — decisões de arquitetura registradas
-
-## Regras de domínio obrigatórias
-- `Unit` é a entidade estrutural central da organização
-- `Person` pode ser física (FISICA) ou jurídica (JURIDICA)
-- `Person` pode ser interna (INTERNA) ou externa (EXTERNA)
+## Regras inegociáveis de domínio
+- `Unit` é a entidade estrutural central
+- `Person` pode ser física ou jurídica
+- `Person` pode ser interna ou externa
 - `Person` pode existir sem participação em unidade
 - `UnitParticipation` não exige `Role`
-- `Role` não pode ser modelado apenas como string — é entidade própria
-- `Appointment` é separada de `Role` — o papel existe independente de quem o ocupa
+- `Role` não pode ser modelado apenas como string
+- `Appointment` é separada de `Role`
 - `Tension` é entidade própria e pode existir sem unidade atribuída
-- permissões são validadas no backend
-- mudanças relevantes devem permitir auditoria futura
+- cada `Unit` pode ter áreas `GOVERNANCE` e `OPERATIONS`
+- decisões podem exigir revisão futura obrigatória
+- reuniões são entidades próprias
+- checklist de reunião é versionável
+- templates documentais são versionáveis e vinculáveis a documentos instanciados
+- permissões devem ser validadas no backend
 
 ## Regras de implementação
-- Trabalhe em passos pequenos e revisáveis
-- Antes de alterações grandes, proponha um plano curto
-- Não simplifique entidades centrais sem explicar trade-offs
-- Não misture regra de domínio com UI sem necessidade
-- Prefira funções e módulos pequenos
-- Preserve nomes consistentes com a linguagem do domínio
-- Use TypeScript strict mode
-- Escreva código legível antes de otimizar
-- Quando houver ambiguidade, proponha opções em vez de inventar silenciosamente
+- trabalhar em passos pequenos e revisáveis
+- antes de mudanças grandes, propor plano curto
+- não simplificar entidades centrais sem explicar trade-offs
+- não esconder ambiguidades; listar opções quando necessário
+- não misturar regra crítica de domínio com UI sem necessidade
+- não colocar autorização apenas no cliente
+- preferir TypeScript strict e validação explícita nas bordas
 
-## Convenções
-- nomes de domínio em inglês no código, termos de negócio documentados em português (ver `docs/glossary.md`)
-- evitar comentários longos e redundantes
-- preferir validação explícita com Zod nas bordas
-- preferir serviços/use-cases no domínio (`packages/domain/src/services/`, `use-cases/`)
-- não acessar Prisma diretamente em componentes de UI
-- não colocar regra de autorização só no cliente
-
-## Fluxo de trabalho
-Para cada tarefa relevante:
-1. entender o escopo
+## Fluxo esperado para cada tarefa
+1. entender escopo
 2. propor plano curto
 3. implementar
 4. rodar lint/testes relevantes
-5. resumir arquivos alterados e decisões
+5. resumir alterações, decisões e riscos
 
 ## Comandos principais
 - instalar dependências: `pnpm install`
@@ -118,16 +100,8 @@ Para cada tarefa relevante:
 - popular seed: `pnpm db:seed`
 
 ## O que evitar
-- criar abstrações demais cedo
-- criar UI complexa antes dos fluxos principais funcionarem
-- acoplar schema do banco diretamente à interface
-- adicionar dependências sem necessidade clara
-- alterar arquitetura sem registrar a decisão em `docs/adr/`
-
-## Critério de qualidade
-Considere uma tarefa pronta apenas quando:
-- o comportamento principal funciona
-- tipos e validações estão coerentes
-- permissões mínimas foram respeitadas
-- lint e testes relevantes passaram
-- o resumo final explica o que mudou
+- abstrações demais cedo
+- UI sofisticada antes dos fluxos principais funcionarem
+- dependências novas sem justificativa clara
+- acoplamento de schema do banco à interface
+- alteração arquitetural sem registrar ADR
